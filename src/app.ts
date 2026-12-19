@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from "fastify";
 
 import { loadEnv, type Env } from "./config/env.js";
+import { githubRoutes } from "./modules/github/github.routes.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
 
 export async function buildApp(env: Env = loadEnv()): Promise<FastifyInstance> {
@@ -19,6 +20,29 @@ export async function buildApp(env: Env = loadEnv()): Promise<FastifyInstance> {
           },
   });
 
+  app.setErrorHandler((error, req, reply) => {
+    const code =
+      error !== null && typeof error === "object" && "code" in error ? String(error.code) : "";
+    if (code === "FST_ERR_CTP_BODY_TOO_LARGE") {
+      return reply
+        .code(413)
+        .send({ error: { code: "payload_too_large", message: "Request body too large." } });
+    }
+    if (code === "FST_ERR_CTP_INVALID_MEDIA_TYPE") {
+      return reply
+        .code(415)
+        .send({ error: { code: "unsupported_media_type", message: "Expected application/json." } });
+    }
+    req.log.error(error);
+    return reply
+      .code(500)
+      .send({ error: { code: "internal_error", message: "Internal server error." } });
+  });
+
   await app.register(healthRoutes);
+  await app.register(githubRoutes, {
+    secret: env.GITHUB_WEBHOOK_SECRET,
+    maxBodyBytes: env.GITHUB_WEBHOOK_MAX_BODY_BYTES,
+  });
   return app;
 }

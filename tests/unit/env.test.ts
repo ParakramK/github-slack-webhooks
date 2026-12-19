@@ -11,6 +11,7 @@ describe("loadEnv", () => {
   it("applies defaults", () => {
     const env = loadEnv({ ...valid });
     expect(env.PORT).toBe(3000);
+    expect(env.GITHUB_WEBHOOK_MAX_BODY_BYTES).toBe(1_048_576);
     expect(env.NODE_ENV).toBe("development");
   });
 

@@ -6,6 +6,12 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   // Required in every environment: no insecure fallback secrets.
   GITHUB_WEBHOOK_SECRET: z.string().min(1),
+  GITHUB_WEBHOOK_MAX_BODY_BYTES: z.coerce
+    .number()
+    .int()
+    .min(1024)
+    .max(10_485_760)
+    .default(1_048_576),
   SLACK_WEBHOOK_URL: z
     .string()
     .url()

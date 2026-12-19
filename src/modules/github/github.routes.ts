@@ -1,0 +1,62 @@
+import type { FastifyInstance, FastifyReply } from "fastify";
+
+import { verifyGitHubSignature } from "./github.signature.js";
+
+export interface GithubRoutesOptions {
+  secret: string;
+  maxBodyBytes: number;
+}
+
+function sendError(reply: FastifyReply, status: number, code: string, message: string) {
+  return reply.code(status).send({ error: { code, message } });
+}
+
+function headerString(value: string | string[] | undefined): string | undefined {
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+export async function githubRoutes(
+  app: FastifyInstance,
+  options: GithubRoutesOptions,
+): Promise<void> {
+  // Capture the exact raw bytes for signature verification before any parsing.
+  app.addContentTypeParser(
+    "application/json",
+    { parseAs: "buffer", bodyLimit: options.maxBodyBytes },
+    (_req, body, done) => {
+      done(null, body);
+    },
+  );
+
+  app.all("/api/webhooks/github", async (req, reply) => {
+    if (req.method !== "POST") {
+      reply.header("Allow", "POST");
+      return sendError(reply, 405, "method_not_allowed", "Only POST is supported.");
+    }
+
+    const rawBody = req.body as Buffer;
+    const signature = headerString(req.headers["x-hub-signature-256"]);
+    if (!verifyGitHubSignature(rawBody, options.secret, signature)) {
+      return sendError(reply, 401, "invalid_signature", "Invalid webhook signature.");
+    }
+
+    const event = headerString(req.headers["x-github-event"]);
+    const deliveryId = headerString(req.headers["x-github-delivery"]);
+    if (event === undefined || deliveryId === undefined) {
+      return sendError(reply, 400, "malformed_request", "Missing required GitHub webhook headers.");
+    }
+
+    let payload: unknown;
+    try {
+      payload = JSON.parse(rawBody.toString("utf8"));
+    } catch {
+      return sendError(reply, 400, "malformed_request", "Request body is not valid JSON.");
+    }
+    if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+      return sendError(reply, 400, "malformed_request", "Request body must be a JSON object.");
+    }
+
+    req.log.info({ deliveryId, event }, "github webhook accepted");
+    return reply.code(200).send({ status: "accepted" });
+  });
+}

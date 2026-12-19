@@ -1,0 +1,118 @@
+import { createHmac } from "node:crypto";
+
+import { afterAll, describe, expect, it } from "vitest";
+
+import { buildApp } from "../../src/app.js";
+import { loadEnv } from "../../src/config/env.js";
+
+const SECRET = "test-secret";
+
+function sign(body: string | Buffer, secret = SECRET): string {
+  return `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;
+}
+
+function env(overrides: Record<string, string> = {}) {
+  return loadEnv({
+    NODE_ENV: "test",
+    GITHUB_WEBHOOK_SECRET: SECRET,
+    SLACK_WEBHOOK_URL: "https://hooks.slack.com/services/T1/B1/xxxx",
+    ...overrides,
+  });
+}
+
+const app = await buildApp(env());
+const smallApp = await buildApp(env({ GITHUB_WEBHOOK_MAX_BODY_BYTES: "1024" }));
+
+afterAll(async () => {
+  await app.close();
+  await smallApp.close();
+});
+
+function post(target: typeof app, body: string | Buffer, headers: Record<string, string> = {}) {
+  return target.inject({
+    method: "POST",
+    url: "/api/webhooks/github",
+    payload: body,
+    headers: {
+      "content-type": "application/json",
+      "x-github-event": "push",
+      "x-github-delivery": "delivery-1",
+      "x-hub-signature-256": sign(body),
+      ...headers,
+    },
+  });
+}
+
+describe("POST /api/webhooks/github", () => {
+  it("accepts a valid signed delivery", async () => {
+    const res = await post(app, JSON.stringify({ ref: "refs/heads/main" }));
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ status: "accepted" });
+  });
+
+  it("rejects missing and invalid signatures with 401", async () => {
+    const body = "{}";
+    const missing = await post(app, body, { "x-hub-signature-256": "" });
+    // Empty header is dropped by inject; send a wrong signature instead.
+    const noSig = await app.inject({
+      method: "POST",
+      url: "/api/webhooks/github",
+      payload: body,
+      headers: {
+        "content-type": "application/json",
+        "x-github-event": "push",
+        "x-github-delivery": "d1",
+      },
+    });
+    const badSig = await post(app, body, { "x-hub-signature-256": sign(body, "wrong") });
+    expect(noSig.statusCode).toBe(401);
+    expect(badSig.statusCode).toBe(401);
+    expect(missing.statusCode).toBe(401);
+  });
+
+  it("rejects invalid JSON and non-object bodies with 400", async () => {
+    expect((await post(app, "not json")).statusCode).toBe(400);
+    expect((await post(app, '"scalar"')).statusCode).toBe(400);
+    expect((await post(app, "[1,2]")).statusCode).toBe(400);
+  });
+
+  it("rejects missing event/delivery headers with 400", async () => {
+    const body = "{}";
+    const noEvent = await app.inject({
+      method: "POST",
+      url: "/api/webhooks/github",
+      payload: body,
+      headers: {
+        "content-type": "application/json",
+        "x-github-delivery": "d1",
+        "x-hub-signature-256": sign(body),
+      },
+    });
+    const noDelivery = await app.inject({
+      method: "POST",
+      url: "/api/webhooks/github",
+      payload: body,
+      headers: {
+        "content-type": "application/json",
+        "x-github-event": "push",
+        "x-hub-signature-256": sign(body),
+      },
+    });
+    expect(noEvent.statusCode).toBe(400);
+    expect(noDelivery.statusCode).toBe(400);
+  });
+
+  it("rejects non-POST methods with 405", async () => {
+    for (const method of ["GET", "PUT", "DELETE"] as const) {
+      const res = await app.inject({ method, url: "/api/webhooks/github" });
+      expect(res.statusCode).toBe(405);
+    }
+  });
+
+  it("rejects oversized payloads with 413", async () => {
+    const big = JSON.stringify({ data: "x".repeat(4096) });
+    const res = await post(smallApp, big);
+    expect(res.statusCode).toBe(413);
+    expect(res.json().error.code).toBe("payload_too_large");
+  });
+});
