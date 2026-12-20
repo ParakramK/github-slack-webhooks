@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 
+import { normalizeGitHubEvent } from "../events/event.normalizer.js";
 import { verifyGitHubSignature } from "./github.signature.js";
 
 export interface GithubRoutesOptions {
@@ -56,7 +57,16 @@ export async function githubRoutes(
       return sendError(reply, 400, "malformed_request", "Request body must be a JSON object.");
     }
 
-    req.log.info({ deliveryId, event }, "github webhook accepted");
+    const normalized = normalizeGitHubEvent(event, payload);
+    if (normalized === null) {
+      req.log.info({ deliveryId, event }, "github webhook ignored");
+      return reply.code(200).send({ status: "ignored" });
+    }
+
+    req.log.info(
+      { deliveryId, event, kind: normalized.kind, action: normalized.action },
+      "github webhook accepted",
+    );
     return reply.code(200).send({ status: "accepted" });
   });
 }

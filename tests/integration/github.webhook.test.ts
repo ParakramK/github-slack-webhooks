@@ -45,7 +45,13 @@ function post(target: typeof app, body: string | Buffer, headers: Record<string,
 
 describe("POST /api/webhooks/github", () => {
   it("accepts a valid signed delivery", async () => {
-    const res = await post(app, JSON.stringify({ ref: "refs/heads/main" }));
+    const res = await post(
+      app,
+      JSON.stringify({
+        ref: "refs/heads/main",
+        repository: { full_name: "org/repo", html_url: "https://github.com/org/repo" },
+      }),
+    );
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ status: "accepted" });
   });
@@ -107,6 +113,26 @@ describe("POST /api/webhooks/github", () => {
       const res = await app.inject({ method, url: "/api/webhooks/github" });
       expect(res.statusCode).toBe(405);
     }
+  });
+
+  it("ignores unknown events and malformed known-event payloads with 200", async () => {
+    const ping = await app.inject({
+      method: "POST",
+      url: "/api/webhooks/github",
+      payload: JSON.stringify({ zen: "hi" }),
+      headers: {
+        "content-type": "application/json",
+        "x-github-event": "ping",
+        "x-github-delivery": "d-ping",
+        "x-hub-signature-256": sign(JSON.stringify({ zen: "hi" })),
+      },
+    });
+    expect(ping.statusCode).toBe(200);
+    expect(ping.json()).toEqual({ status: "ignored" });
+
+    const malformedPush = await post(app, JSON.stringify({ ref: "refs/heads/main" }));
+    expect(malformedPush.statusCode).toBe(200);
+    expect(malformedPush.json()).toEqual({ status: "ignored" });
   });
 
   it("rejects oversized payloads with 413", async () => {
