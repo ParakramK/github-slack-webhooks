@@ -20,8 +20,15 @@ function env(overrides: Record<string, string> = {}) {
   });
 }
 
-const app = await buildApp(env());
-const smallApp = await buildApp(env({ GITHUB_WEBHOOK_MAX_BODY_BYTES: "1024" }));
+const sentPayloads: unknown[] = [];
+const app = await buildApp(env(), {
+  sendSlack: async (payload) => {
+    sentPayloads.push(payload);
+  },
+});
+const smallApp = await buildApp(env({ GITHUB_WEBHOOK_MAX_BODY_BYTES: "1024" }), {
+  sendSlack: async () => {},
+});
 
 afterAll(async () => {
   await app.close();
@@ -54,6 +61,41 @@ describe("POST /api/webhooks/github", () => {
     );
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ status: "accepted" });
+  });
+
+  it("delivers a formatted Slack message for accepted events", async () => {
+    const before = sentPayloads.length;
+    const res = await post(
+      app,
+      JSON.stringify({
+        ref: "refs/heads/main",
+        repository: { full_name: "org/repo", html_url: "https://github.com/org/repo" },
+      }),
+    );
+    expect(res.statusCode).toBe(200);
+    expect(sentPayloads.length).toBe(before + 1);
+  });
+
+  it("returns 502 without leaking details when Slack delivery fails", async () => {
+    const failingApp = await buildApp(env(), {
+      sendSlack: async () => {
+        throw new Error("boom");
+      },
+    });
+    try {
+      const res = await post(
+        failingApp,
+        JSON.stringify({
+          ref: "refs/heads/main",
+          repository: { full_name: "org/repo", html_url: "https://github.com/org/repo" },
+        }),
+      );
+      expect(res.statusCode).toBe(502);
+      expect(res.body).not.toContain("hooks.slack.com");
+      expect(res.body).not.toContain("boom");
+    } finally {
+      await failingApp.close();
+    }
   });
 
   it("rejects missing and invalid signatures with 401", async () => {

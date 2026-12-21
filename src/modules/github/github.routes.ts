@@ -1,11 +1,14 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 
 import { normalizeGitHubEvent } from "../events/event.normalizer.js";
+import { processEvent } from "../events/event.processor.js";
+import type { SlackSender } from "../slack/slack.types.js";
 import { verifyGitHubSignature } from "./github.signature.js";
 
 export interface GithubRoutesOptions {
   secret: string;
   maxBodyBytes: number;
+  sendSlack: SlackSender;
 }
 
 function sendError(reply: FastifyReply, status: number, code: string, message: string) {
@@ -61,6 +64,22 @@ export async function githubRoutes(
     if (normalized === null) {
       req.log.info({ deliveryId, event }, "github webhook ignored");
       return reply.code(200).send({ status: "ignored" });
+    }
+
+    try {
+      await processEvent(normalized, options.sendSlack);
+    } catch (err) {
+      const status =
+        err !== null && typeof err === "object" && "status" in err
+          ? (err as { status: unknown }).status
+          : null;
+      req.log.error({ deliveryId, slackStatus: status }, "slack delivery failed");
+      return sendError(
+        reply,
+        502,
+        "slack_delivery_failed",
+        "Failed to deliver notification to Slack.",
+      );
     }
 
     req.log.info(

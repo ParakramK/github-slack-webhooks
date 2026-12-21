@@ -3,8 +3,17 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { loadEnv, type Env } from "./config/env.js";
 import { githubRoutes } from "./modules/github/github.routes.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
+import { sendToSlack } from "./modules/slack/slack.client.js";
+import type { SlackSender } from "./modules/slack/slack.types.js";
 
-export async function buildApp(env: Env = loadEnv()): Promise<FastifyInstance> {
+export interface BuildAppOptions {
+  sendSlack?: SlackSender;
+}
+
+export async function buildApp(
+  env: Env = loadEnv(),
+  overrides: BuildAppOptions = {},
+): Promise<FastifyInstance> {
   const app = Fastify({
     logger:
       env.NODE_ENV === "test"
@@ -40,9 +49,18 @@ export async function buildApp(env: Env = loadEnv()): Promise<FastifyInstance> {
   });
 
   await app.register(healthRoutes);
+  const sendSlack: SlackSender =
+    overrides.sendSlack ??
+    ((payload) =>
+      sendToSlack(payload, {
+        webhookUrl: env.SLACK_WEBHOOK_URL,
+        timeoutMs: env.SLACK_TIMEOUT_MS,
+      }));
+
   await app.register(githubRoutes, {
     secret: env.GITHUB_WEBHOOK_SECRET,
     maxBodyBytes: env.GITHUB_WEBHOOK_MAX_BODY_BYTES,
+    sendSlack,
   });
   return app;
 }

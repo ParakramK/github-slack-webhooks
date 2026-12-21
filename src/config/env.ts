@@ -12,6 +12,7 @@ const envSchema = z.object({
     .min(1024)
     .max(10_485_760)
     .default(1_048_576),
+  SLACK_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(5_000),
   SLACK_WEBHOOK_URL: z
     .string()
     .url()
