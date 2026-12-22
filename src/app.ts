@@ -1,6 +1,10 @@
 import Fastify, { type FastifyInstance } from "fastify";
 
 import { loadEnv, type Env } from "./config/env.js";
+import {
+  createInMemoryDeliveryStore,
+  type DeliveryStore,
+} from "./modules/delivery/delivery.store.js";
 import { githubRoutes } from "./modules/github/github.routes.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
 import { sendToSlack } from "./modules/slack/slack.client.js";
@@ -8,6 +12,7 @@ import type { SlackSender } from "./modules/slack/slack.types.js";
 
 export interface BuildAppOptions {
   sendSlack?: SlackSender;
+  deliveryStore?: DeliveryStore;
 }
 
 export async function buildApp(
@@ -57,10 +62,16 @@ export async function buildApp(
         timeoutMs: env.SLACK_TIMEOUT_MS,
       }));
 
+  const deliveryStore = overrides.deliveryStore ?? createInMemoryDeliveryStore();
+  if (overrides.deliveryStore === undefined && env.NODE_ENV === "production") {
+    app.log.warn("using in-memory delivery store: no production deduplication guarantee");
+  }
+
   await app.register(githubRoutes, {
     secret: env.GITHUB_WEBHOOK_SECRET,
     maxBodyBytes: env.GITHUB_WEBHOOK_MAX_BODY_BYTES,
     sendSlack,
+    deliveryStore,
   });
   return app;
 }

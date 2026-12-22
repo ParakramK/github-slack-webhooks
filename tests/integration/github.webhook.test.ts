@@ -35,7 +35,10 @@ afterAll(async () => {
   await smallApp.close();
 });
 
+let deliveryCounter = 0;
+
 function post(target: typeof app, body: string | Buffer, headers: Record<string, string> = {}) {
+  deliveryCounter += 1;
   return target.inject({
     method: "POST",
     url: "/api/webhooks/github",
@@ -43,12 +46,17 @@ function post(target: typeof app, body: string | Buffer, headers: Record<string,
     headers: {
       "content-type": "application/json",
       "x-github-event": "push",
-      "x-github-delivery": "delivery-1",
+      "x-github-delivery": `delivery-${deliveryCounter}`,
       "x-hub-signature-256": sign(body),
       ...headers,
     },
   });
 }
+
+const validPushBody = JSON.stringify({
+  ref: "refs/heads/main",
+  repository: { full_name: "org/repo", html_url: "https://github.com/org/repo" },
+});
 
 describe("POST /api/webhooks/github", () => {
   it("accepts a valid signed delivery", async () => {
@@ -175,6 +183,48 @@ describe("POST /api/webhooks/github", () => {
     const malformedPush = await post(app, JSON.stringify({ ref: "refs/heads/main" }));
     expect(malformedPush.statusCode).toBe(200);
     expect(malformedPush.json()).toEqual({ status: "ignored" });
+  });
+
+  it("deduplicates repeated deliveries", async () => {
+    const headers = { "x-github-delivery": "dedup-1" };
+    const first = await post(app, validPushBody, headers);
+    const second = await post(app, validPushBody, headers);
+    expect(first.json()).toEqual({ status: "accepted" });
+    expect(second.json()).toEqual({ status: "duplicate" });
+  });
+
+  it("sends Slack only once for concurrent duplicate deliveries", async () => {
+    const before = sentPayloads.length;
+    const headers = { "x-github-delivery": "dedup-concurrent-1" };
+    const [a, b] = await Promise.all([
+      post(app, validPushBody, headers),
+      post(app, validPushBody, headers),
+    ]);
+    const statuses = [a.json().status, b.json().status].sort();
+    expect(statuses).toEqual(["accepted", "duplicate"]);
+    expect(sentPayloads.length).toBe(before + 1);
+  });
+
+  it("does not mark deliveries processed when Slack delivery fails", async () => {
+    let failSlack = true;
+    let calls = 0;
+    const retryApp = await buildApp(env(), {
+      sendSlack: async () => {
+        calls += 1;
+        if (failSlack) throw new Error("slack down");
+      },
+    });
+    try {
+      const headers = { "x-github-delivery": "dedup-retry-1" };
+      const first = await post(retryApp, validPushBody, headers);
+      expect(first.statusCode).toBe(502);
+      failSlack = false;
+      const second = await post(retryApp, validPushBody, headers);
+      expect(second.json()).toEqual({ status: "accepted" });
+      expect(calls).toBe(2);
+    } finally {
+      await retryApp.close();
+    }
   });
 
   it("rejects oversized payloads with 413", async () => {
