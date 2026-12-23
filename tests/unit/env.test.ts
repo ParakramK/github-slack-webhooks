@@ -21,6 +21,27 @@ describe("loadEnv", () => {
     );
   });
 
+  it("requires Upstash variables together, and requires them in production", () => {
+    expect(() => loadEnv({ ...valid, UPSTASH_REDIS_REST_URL: "https://x.upstash.io" })).toThrow(
+      /UPSTASH_REDIS_REST_URL/,
+    );
+    expect(() => loadEnv({ ...valid, NODE_ENV: "production" })).toThrow(/UPSTASH_REDIS_REST_URL/);
+    const prod = loadEnv({
+      ...valid,
+      NODE_ENV: "production",
+      UPSTASH_REDIS_REST_URL: "https://x.upstash.io",
+      UPSTASH_REDIS_REST_TOKEN: "t",
+    });
+    expect(prod.UPSTASH_REDIS_REST_TOKEN).toBe("t");
+    expect(() =>
+      loadEnv({
+        ...valid,
+        UPSTASH_REDIS_REST_URL: "http://x.upstash.io",
+        UPSTASH_REDIS_REST_TOKEN: "t",
+      }),
+    ).toThrow(/UPSTASH_REDIS_REST_URL/);
+  });
+
   it("rejects non-Slack or non-HTTPS webhook URLs", () => {
     for (const url of ["http://hooks.slack.com/x", "https://evil.example.com/x"]) {
       expect(() => loadEnv({ GITHUB_WEBHOOK_SECRET: "s", SLACK_WEBHOOK_URL: url })).toThrow(

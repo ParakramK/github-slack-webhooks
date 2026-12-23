@@ -1,26 +1,58 @@
 import { z } from "zod";
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
-  // Required in every environment: no insecure fallback secrets.
-  GITHUB_WEBHOOK_SECRET: z.string().min(1),
-  GITHUB_WEBHOOK_MAX_BODY_BYTES: z.coerce
-    .number()
-    .int()
-    .min(1024)
-    .max(10_485_760)
-    .default(1_048_576),
-  SLACK_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(5_000),
-  SLACK_WEBHOOK_URL: z
-    .string()
-    .url()
-    .refine((value) => {
-      const url = new URL(value);
-      return url.protocol === "https:" && url.hostname === "hooks.slack.com";
-    }, "SLACK_WEBHOOK_URL must be an https://hooks.slack.com URL"),
-});
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    LOG_LEVEL: z
+      .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+      .default("info"),
+    // Required in every environment: no insecure fallback secrets.
+    GITHUB_WEBHOOK_SECRET: z.string().min(1),
+    GITHUB_WEBHOOK_MAX_BODY_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1024)
+      .max(10_485_760)
+      .default(1_048_576),
+    SLACK_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(5_000),
+    SLACK_WEBHOOK_URL: z
+      .string()
+      .url()
+      .refine((value) => {
+        const url = new URL(value);
+        return url.protocol === "https:" && url.hostname === "hooks.slack.com";
+      }, "SLACK_WEBHOOK_URL must be an https://hooks.slack.com URL"),
+    REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(120_000).default(30_000),
+    // Optional locally (in-memory store); required in production, see superRefine.
+    UPSTASH_REDIS_REST_URL: z
+      .string()
+      .url()
+      .refine(
+        (value) => new URL(value).protocol === "https:",
+        "UPSTASH_REDIS_REST_URL must use https",
+      )
+      .optional(),
+    UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
+  })
+  .superRefine((value, ctx) => {
+    const url = value.UPSTASH_REDIS_REST_URL;
+    const token = value.UPSTASH_REDIS_REST_TOKEN;
+    if ((url === undefined) !== (token === undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["UPSTASH_REDIS_REST_URL"],
+        message: "UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN must be set together",
+      });
+    }
+    if (value.NODE_ENV === "production" && (url === undefined || token === undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["UPSTASH_REDIS_REST_URL"],
+        message: "UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required in production",
+      });
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 
