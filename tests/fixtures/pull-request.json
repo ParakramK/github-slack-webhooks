@@ -1,0 +1,16 @@
+{
+  "action": "closed",
+  "number": 142,
+  "pull_request": {
+    "title": "Add backup encryption",
+    "html_url": "https://github.com/organization/api-service/pull/142",
+    "merged": true,
+    "user": { "login": "developer" },
+    "head": { "ref": "feature/backup-encryption" },
+    "base": { "ref": "main" }
+  },
+  "repository": {
+    "full_name": "organization/api-service",
+    "html_url": "https://github.com/organization/api-service"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "action": "published",
+  "release": {
+    "name": "v1.2.0",
+    "tag_name": "v1.2.0",
+    "html_url": "https://github.com/organization/api-service/releases/tag/v1.2.0",
+    "body": "Backup encryption is now enabled by default.",
+    "author": { "login": "maintainer" }
+  },
+  "repository": {
+    "full_name": "organization/api-service",
+    "html_url": "https://github.com/organization/api-service"
+  }
+}

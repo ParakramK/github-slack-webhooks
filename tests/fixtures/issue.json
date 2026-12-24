@@ -1,0 +1,15 @@
+{
+  "action": "labeled",
+  "issue": {
+    "number": 7,
+    "title": "Backup job fails on weekends",
+    "html_url": "https://github.com/organization/api-service/issues/7",
+    "user": { "login": "reporter" },
+    "assignees": [{ "login": "developer" }],
+    "labels": [{ "name": "bug" }, { "name": "storage" }]
+  },
+  "repository": {
+    "full_name": "organization/api-service",
+    "html_url": "https://github.com/organization/api-service"
+  }
+}

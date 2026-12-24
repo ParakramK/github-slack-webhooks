@@ -1,0 +1,15 @@
+{
+  "action": "completed",
+  "workflow_run": {
+    "name": "CI",
+    "head_branch": "main",
+    "head_sha": "bbb2222ccccdddd",
+    "conclusion": "success",
+    "status": "completed",
+    "html_url": "https://github.com/organization/api-service/actions/runs/1"
+  },
+  "repository": {
+    "full_name": "organization/api-service",
+    "html_url": "https://github.com/organization/api-service"
+  }
+}
