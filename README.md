@@ -157,6 +157,18 @@ The app is a standard Fastify server. Vercel detects the entry point at `src/ind
 6. **Test delivery** by pushing a commit, opening a PR, or redelivering a past delivery from repository webhook settings; confirm the Slack message arrives.
 7. **Inspect logs** in the Vercel dashboard under Logs (filter by path `/api/webhooks/github`), or with `vercel logs`. Logs contain delivery IDs and event kinds only - no payloads, signatures, or webhook URLs.
 
+### GitHub Actions deployment
+
+`.github/workflows/deploy.yml` deploys to production on every push to `main` (or manually via workflow_dispatch): it installs dependencies, runs typecheck and tests, syncs the app environment variables from GitHub Actions secrets into the Vercel Production environment, then runs `vercel build` and `vercel deploy --prebuilt --prod`.
+
+Populate the secrets interactively, one at a time, with hidden input (requires the GitHub CLI, authenticated):
+
+```bash
+./scripts/set-secrets.sh
+```
+
+It sets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `GITHUB_WEBHOOK_SECRET`, `SLACK_WEBHOOK_URL`, `UPSTASH_REDIS_REST_URL`, and `UPSTASH_REDIS_REST_TOKEN` on the repository. Get the three `VERCEL_*` values from `vercel link` (`.vercel/project.json` for the IDs, your account tokens page for the token). Note the distinction: GitHub Actions secrets are only visible inside workflows, which is why the workflow syncs the app variables into Vercel before deploying - the running function reads them from the Vercel project environment.
+
 Preview deployments get their own domain and can use their own secret/Upstash database if you configure separate environment variables per environment.
 
 ## Troubleshooting
