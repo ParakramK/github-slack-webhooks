@@ -167,7 +167,7 @@ Populate the secrets interactively, one at a time, with hidden input (requires `
 ./scripts/set-secrets.sh
 ```
 
-It sets the secrets `VERCEL_TOKEN`, `GITHUB_WEBHOOK_SECRET`, `SLACK_WEBHOOK_URL`, `UPSTASH_REDIS_REST_URL`, and `UPSTASH_REDIS_REST_TOKEN`, plus the non-sensitive repository variables `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (the workflow reads those from `vars`, the token from `secrets`). Get the IDs from `vercel link` (`.vercel/project.json`) and the token from your account tokens page. Note the distinction: GitHub Actions secrets are only visible inside workflows, which is why the workflow syncs the app variables into Vercel before deploying - the running function reads them from the Vercel project environment.
+It sets the secrets `VERCEL_TOKEN`, `GIT_WEBHOOK_SECRET`, `SLACK_WEBHOOK_URL`, `UPSTASH_REDIS_REST_URL`, and `UPSTASH_REDIS_REST_TOKEN`, plus the non-sensitive repository variables `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (the workflow reads those from `vars`, the token from `secrets`). The workflow maps the `GIT_WEBHOOK_SECRET` secret to the `GITHUB_WEBHOOK_SECRET` variable the app reads in Vercel. Get the IDs from `vercel link` (`.vercel/project.json`) and the token from your account tokens page. Note the distinction: GitHub Actions secrets are only visible inside workflows, which is why the workflow syncs the app variables into Vercel before deploying - the running function reads them from the Vercel project environment.
 
 Preview deployments get their own domain and can use their own secret/Upstash database if you configure separate environment variables per environment.
 

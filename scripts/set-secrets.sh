@@ -100,7 +100,7 @@ items=(
   "secret|VERCEL_TOKEN|Vercel access token (create at vercel.com/account/tokens)"
   "variable|VERCEL_ORG_ID|Team/org id from .vercel/project.json after 'vercel link'"
   "variable|VERCEL_PROJECT_ID|Project id from .vercel/project.json after 'vercel link'"
-  "secret|GITHUB_WEBHOOK_SECRET|Shared secret, must match the GitHub webhook setting"
+  "secret|GIT_WEBHOOK_SECRET|Shared secret, must match the GitHub webhook setting (synced to Vercel as GITHUB_WEBHOOK_SECRET)"
   "secret|SLACK_WEBHOOK_URL|Slack Incoming Webhook URL (https://hooks.slack.com/...)"
   "secret|UPSTASH_REDIS_REST_URL|Upstash REST URL (https://...upstash.io, not rediss://)"
   "secret|UPSTASH_REDIS_REST_TOKEN|Upstash REST token"
