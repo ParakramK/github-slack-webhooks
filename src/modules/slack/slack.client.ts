@@ -12,11 +12,21 @@ export class SlackDeliveryError extends Error {
   }
 }
 
+export type FetchLike = (
+  url: string,
+  init: {
+    method: string;
+    headers: Record<string, string>;
+    body: string;
+    signal: AbortSignal;
+  },
+) => Promise<FetchResponseLike>;
+
 export interface SlackClientOptions {
   webhookUrl: string;
   timeoutMs?: number;
   maxRetries?: number;
-  fetchFn?: typeof fetch;
+  fetchFn?: FetchLike;
   sleepFn?: (ms: number) => Promise<void>;
 }
 
@@ -57,7 +67,7 @@ export async function sendToSlack(
 ): Promise<void> {
   const timeoutMs = options.timeoutMs ?? 5_000;
   const maxRetries = options.maxRetries ?? 2;
-  const fetchFn = options.fetchFn ?? fetch;
+  const fetchFn = options.fetchFn ?? (fetch as unknown as FetchLike);
   const sleepFn = options.sleepFn ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
