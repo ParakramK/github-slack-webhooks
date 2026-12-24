@@ -22,7 +22,17 @@ export interface SlackClientOptions {
 
 const MAX_RETRY_AFTER_MS = 5_000;
 
-function retryAfterMs(response: Response): number | null {
+// Structural subset of the fetch Response this client actually uses. Avoids
+// depending on complete global fetch typings being present in every build
+// environment that type-checks this file.
+interface FetchResponseLike {
+  ok: boolean;
+  status: number;
+  headers: { get(name: string): string | null };
+  text(): Promise<string>;
+}
+
+function retryAfterMs(response: FetchResponseLike): number | null {
   const raw = response.headers.get("retry-after");
   if (raw === null) return null;
   const seconds = Number(raw);
@@ -52,7 +62,7 @@ export async function sendToSlack(
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     const isLastAttempt = attempt === maxRetries;
-    let response: Response;
+    let response: FetchResponseLike;
     try {
       response = await fetchFn(options.webhookUrl, {
         method: "POST",
