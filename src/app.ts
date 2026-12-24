@@ -1,3 +1,4 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Writable } from "node:stream";
 
 import { Redis } from "@upstash/redis";
@@ -109,4 +110,15 @@ export async function buildApp(
     deliveryStore,
   });
   return app;
+}
+
+let serverlessApp: Promise<FastifyInstance> | undefined;
+
+// Vercel's Fastify builder may select this file as the entry point; it
+// requires a default-exported handler or server. Local runs use src/index.ts.
+export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  serverlessApp ??= buildApp();
+  const app = await serverlessApp;
+  await app.ready();
+  app.server.emit("request", req, res);
 }
