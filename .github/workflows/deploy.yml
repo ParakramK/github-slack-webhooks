@@ -20,6 +20,18 @@ jobs:
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
     steps:
+      - name: Check Vercel configuration
+        run: |
+          set -euo pipefail
+          missing=()
+          [ -z "${VERCEL_TOKEN:-}" ] && missing+=("VERCEL_TOKEN (secret)")
+          [ -z "${VERCEL_ORG_ID:-}" ] && missing+=("VERCEL_ORG_ID (variable)")
+          [ -z "${VERCEL_PROJECT_ID:-}" ] && missing+=("VERCEL_PROJECT_ID (variable)")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing ${missing[*]}. Run scripts/set-secrets.sh."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v4
@@ -53,7 +65,7 @@ jobs:
               echo "::error::$name is empty. Set it with scripts/set-secrets.sh."
               exit 1
             fi
-            printf %s "$value" | vercel env add "$name" production --force --yes
+            printf %s "$value" | vercel env add "$name" --environment production --force --yes
           done
 
       - name: Pull Vercel environment
