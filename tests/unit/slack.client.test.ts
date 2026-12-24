@@ -61,6 +61,29 @@ describe("sendToSlack", () => {
     expect(sleeps).toEqual([2000]);
   });
 
+  it("treats a 200 with a malformed body as a permanent failure", async () => {
+    const fetchFn = vi.fn(async () => new Response("garbage", { status: 200 }));
+    const err = await sendToSlack(payload, {
+      webhookUrl: url,
+      fetchFn,
+      sleepFn: async () => {},
+    }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SlackDeliveryError);
+    expect((err as SlackDeliveryError).retryable).toBe(false);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries timeout errors", async () => {
+    const timeoutError = new Error("timed out");
+    timeoutError.name = "TimeoutError";
+    const fetchFn = vi
+      .fn()
+      .mockRejectedValueOnce(timeoutError)
+      .mockResolvedValueOnce(response(200));
+    await sendToSlack(payload, { webhookUrl: url, fetchFn, sleepFn: async () => {} });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
   it("retries network errors up to the bound, then fails", async () => {
     const fetchFn = vi.fn(async () => {
       throw new TypeError("fetch failed");

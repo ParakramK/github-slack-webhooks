@@ -1,5 +1,14 @@
+import type { Writable } from "node:stream";
+
 import { Redis } from "@upstash/redis";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, {
+  type FastifyBaseLogger,
+  type FastifyInstance,
+  type RawReplyDefaultExpression,
+  type RawRequestDefaultExpression,
+  type RawServerDefault,
+} from "fastify";
+import pino from "pino";
 
 import { loadEnv, type Env } from "./config/env.js";
 import {
@@ -15,25 +24,34 @@ import type { SlackSender } from "./modules/slack/slack.types.js";
 export interface BuildAppOptions {
   sendSlack?: SlackSender;
   deliveryStore?: DeliveryStore;
+  logStream?: Writable;
 }
 
 export async function buildApp(
   env: Env = loadEnv(),
   overrides: BuildAppOptions = {},
 ): Promise<FastifyInstance> {
-  const app = Fastify({
-    logger:
-      env.NODE_ENV === "test"
-        ? false
-        : {
-            level: env.LOG_LEVEL,
-            // Never log credentials or webhook URLs.
-            redact: ["req.headers.authorization", "req.headers.cookie"],
-            serializers: {
-              // Fastify's default req serializer includes headers; keep it minimal.
-              req: (req) => ({ method: req.method, url: req.url }),
-            },
-          },
+  const loggerOptions = {
+    level: env.LOG_LEVEL,
+    redact: ["req.headers.authorization", "req.headers.cookie"],
+    serializers: {
+      req: (req: { method: string; url: string }) => ({ method: req.method, url: req.url }),
+    },
+  };
+  const loggerConfig =
+    overrides.logStream !== undefined
+      ? { loggerInstance: pino(loggerOptions, overrides.logStream) }
+      : env.NODE_ENV === "test"
+        ? { logger: false as const }
+        : { logger: loggerOptions };
+
+  const app = Fastify<
+    RawServerDefault,
+    RawRequestDefaultExpression<RawServerDefault>,
+    RawReplyDefaultExpression<RawServerDefault>,
+    FastifyBaseLogger
+  >({
+    ...loggerConfig,
     requestTimeout: env.REQUEST_TIMEOUT_MS,
   });
 

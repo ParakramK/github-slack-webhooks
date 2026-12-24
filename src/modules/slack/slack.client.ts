@@ -68,7 +68,18 @@ export async function sendToSlack(
       continue;
     }
 
-    if (response.ok) return;
+    if (response.ok) {
+      const text = await response.text().catch(() => "");
+      const trimmed = text.trim();
+      if (trimmed !== "" && trimmed !== "ok") {
+        throw new SlackDeliveryError(
+          "Slack delivery returned a malformed response",
+          response.status,
+          false,
+        );
+      }
+      return;
+    }
 
     const retryable = response.status === 429 || response.status >= 500;
     if (!retryable || isLastAttempt) {

@@ -227,6 +227,35 @@ describe("POST /api/webhooks/github", () => {
     }
   });
 
+  it("delivers a merged pull request end to end", async () => {
+    const before = sentPayloads.length;
+    const body = JSON.stringify({
+      action: "closed",
+      number: 142,
+      pull_request: {
+        title: "Add backup encryption",
+        html_url: "https://github.com/org/repo/pull/142",
+        merged: true,
+        user: { login: "developer" },
+        head: { ref: "feature/backup-encryption" },
+        base: { ref: "main" },
+      },
+      repository: { full_name: "org/repo", html_url: "https://github.com/org/repo" },
+    });
+    const res = await post(app, body, { "x-github-event": "pull_request" });
+    expect(res.json()).toEqual({ status: "accepted" });
+    expect(JSON.stringify(sentPayloads[before])).toContain("Pull Request Merged");
+    expect(JSON.stringify(sentPayloads[before])).toContain("feature/backup-encryption");
+  });
+
+  it("ignores unsupported actions end to end without calling Slack", async () => {
+    const before = sentPayloads.length;
+    const body = JSON.stringify({ action: "synchronize" });
+    const res = await post(app, body, { "x-github-event": "pull_request" });
+    expect(res.json()).toEqual({ status: "ignored" });
+    expect(sentPayloads.length).toBe(before);
+  });
+
   it("rejects oversized payloads with 413", async () => {
     const big = JSON.stringify({ data: "x".repeat(4096) });
     const res = await post(smallApp, big);
