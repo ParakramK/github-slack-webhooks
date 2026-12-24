@@ -161,7 +161,7 @@ The app is a standard Fastify server. Vercel detects the entry point at `src/ind
 
 `.github/workflows/deploy.yml` deploys to production on every push to `main` (or manually via workflow_dispatch): it installs dependencies, runs typecheck and tests, syncs the app environment variables from GitHub Actions secrets into the Vercel Production environment, then runs `vercel build` and `vercel deploy --prebuilt --prod`.
 
-Populate the secrets interactively, one at a time, with hidden input (requires the GitHub CLI, authenticated):
+Populate the secrets interactively, one at a time, with hidden input (requires the GitHub CLI; authenticate with `gh auth login`, or set `GH_TOKEN` in the environment / answer the script's hidden token prompt - the token needs Actions secrets write access to this repository and is only used for that script session):
 
 ```bash
 ./scripts/set-secrets.sh

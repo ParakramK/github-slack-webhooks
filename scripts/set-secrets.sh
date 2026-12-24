@@ -2,11 +2,24 @@
 # Prompts for each secret one at a time (hidden input) and stores it as a
 # GitHub Actions secret on this repository via the gh CLI.
 # Run from the repository root: ./scripts/set-secrets.sh
+# Auth: set GH_TOKEN in the environment, answer the token prompt, or use an
+# existing `gh auth login` session. A prompted token is exported only for the
+# gh subprocesses of this run; it is never printed, stored, or written to disk.
 set -uo pipefail
 
 if ! command -v gh >/dev/null 2>&1; then
   echo "error: gh CLI not found. Install it, then run: gh auth login" >&2
   exit 1
+fi
+
+if [ -z "${GH_TOKEN:-}" ] && [ -z "${GITHUB_TOKEN:-}" ]; then
+  printf 'GitHub token (hidden, Enter to use existing gh login; needs Actions secrets write): '
+  read -rs prompted_token
+  printf '\n'
+  if [ -n "$prompted_token" ]; then
+    export GH_TOKEN="$prompted_token"
+  fi
+  unset prompted_token
 fi
 
 repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null)"
@@ -16,7 +29,7 @@ if [ -z "$repo" ]; then
 fi
 
 if ! gh auth status >/dev/null 2>&1; then
-  echo "error: gh is not authenticated. Run: gh auth login" >&2
+  echo "error: gh authentication failed. Check the token (needs access to this repo with Actions secrets write) or run: gh auth login" >&2
   exit 1
 fi
 
