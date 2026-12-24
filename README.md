@@ -98,18 +98,19 @@ Without Upstash variables set, local development uses an in-memory delivery stor
 
 All variables are validated at startup with Zod. Invalid configuration fails fast and names the offending fields only, never values.
 
-| Variable                        | Required        | Default       | Notes                                                                                 |
-| ------------------------------- | --------------- | ------------- | ------------------------------------------------------------------------------------- |
-| `NODE_ENV`                      | no              | `development` | `development`, `test`, or `production`                                                |
-| `PORT`                          | no              | `3000`        | Local listen port; Vercel sets this itself                                            |
-| `LOG_LEVEL`                     | no              | `info`        | Pino level                                                                            |
-| `REQUEST_TIMEOUT_MS`            | no              | `30000`       | HTTP request timeout                                                                  |
-| `GITHUB_WEBHOOK_SECRET`         | yes             | none          | Shared secret configured in the GitHub webhook. No default exists in any environment. |
-| `GITHUB_WEBHOOK_MAX_BODY_BYTES` | no              | `1048576`     | Max raw request body; larger requests get `413`                                       |
-| `SLACK_WEBHOOK_URL`             | yes             | none          | Must be `https://hooks.slack.com/...`; anything else is rejected at startup           |
-| `SLACK_TIMEOUT_MS`              | no              | `5000`        | Per-request Slack timeout                                                             |
-| `UPSTASH_REDIS_REST_URL`        | production only | none          | Must use https. Required when `NODE_ENV=production`                                   |
-| `UPSTASH_REDIS_REST_TOKEN`      | production only | none          | Must be set together with the URL above                                               |
+| Variable                                | Required        | Default       | Notes                                                                                                  |
+| --------------------------------------- | --------------- | ------------- | ------------------------------------------------------------------------------------------------------ |
+| `NODE_ENV`                              | no              | `development` | `development`, `test`, or `production`                                                                 |
+| `PORT`                                  | no              | `3000`        | Local listen port; Vercel sets this itself                                                             |
+| `LOG_LEVEL`                             | no              | `info`        | Pino level                                                                                             |
+| `REQUEST_TIMEOUT_MS`                    | no              | `30000`       | HTTP request timeout                                                                                   |
+| `GITHUB_WEBHOOK_SECRET`                 | yes             | none          | Shared secret configured in the GitHub webhook. No default exists in any environment.                  |
+| `GITHUB_WEBHOOK_MAX_BODY_BYTES`         | no              | `1048576`     | Max raw request body; larger requests get `413`                                                        |
+| `SLACK_WEBHOOK_URL`                     | yes             | none          | Must be `https://hooks.slack.com/...`; anything else is rejected at startup                            |
+| `SLACK_TIMEOUT_MS`                      | no              | `5000`        | Per-request Slack timeout                                                                              |
+| `UPSTASH_REDIS_REST_URL`                | production only | none          | Must use https. Required when `NODE_ENV=production`                                                    |
+| `UPSTASH_REDIS_REST_TOKEN`              | production only | none          | Must be set together with the URL above                                                                |
+| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | no              | none          | Aliases for the pair above, set automatically when Redis is provisioned through the Vercel Marketplace |
 
 ## GitHub webhook configuration
 

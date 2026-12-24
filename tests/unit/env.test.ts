@@ -33,6 +33,14 @@ describe("loadEnv", () => {
       UPSTASH_REDIS_REST_TOKEN: "t",
     });
     expect(prod.UPSTASH_REDIS_REST_TOKEN).toBe("t");
+    const viaAlias = loadEnv({
+      ...valid,
+      NODE_ENV: "production",
+      KV_REST_API_URL: "https://x.upstash.io",
+      KV_REST_API_TOKEN: "t2",
+    });
+    expect(viaAlias.UPSTASH_REDIS_REST_URL).toBe("https://x.upstash.io");
+    expect(viaAlias.UPSTASH_REDIS_REST_TOKEN).toBe("t2");
     expect(() =>
       loadEnv({
         ...valid,
